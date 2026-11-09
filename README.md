@@ -9,6 +9,8 @@ The key words "RAW", "DRAFT", "STABLE", "DEPRECATED", and "RETIRED" in this docu
 ### Problem Tracker [RAW]
 * `31971` Problem Tracker Event (NIP-1971, see `Problems.md`) [STATUS: DRAFT]
 	* a Rocket's problem statement is its `ignition` event's `problem` tag, see `MSBR334000.md`
+* `31969` Solution Module (NIP-1969, see `Modules.md`) [STATUS: RAW]
+	* a module answers one problem, belongs to a Rocket, and graduates into a Rover, see `Modules.md`
 
 ### Merits [DRAFT]
 * `1409` Merit Request
