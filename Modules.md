@@ -378,9 +378,11 @@ cheapest object that can answer it.
 >`{"kinds":[31969],"#a":["31108:4bf150c3…:Routstr"]}` — and another returns it under the problem
 >it answers, `{"kinds":[31969],"#a":["31971:4bf150c3…:986b3b22…"]}`. Neither walks the tree.
 >
->Note what is *not* in the event: no `ruleset`, no `merit`, no coverage percentage, no
->changelog. The status is `partial` because the cost function exists and the speed axis does not
->— and the prose says so, in a place a human reads and a ranker does not.
+>Note what is *not* in the event: no `ruleset`, no `merit`, no claim about how much of the problem
+>it covers, no changelog. (`progress`, when present, estimates the module's own work; this event
+>states no figure, so its completion is unknown rather than zero.) The status is `partial` because
+>the cost function exists and the speed axis does not — and the prose says so, in a place a human
+>reads and a ranker does not.
 
 ## Open questions
 
