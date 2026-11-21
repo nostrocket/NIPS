@@ -41,6 +41,7 @@ when it acquires an economy. Nothing has to decide at authoring time which one i
 | MUST* | The Rocket this module belongs to. The fourth element MAY be the marker `rocket` or absent. MAY be repeated. | `["a", "31108:<pubkey>:<d>", "<relay hint>"]` |
 | SHOULD | The parent Rover, with the marker `rover`. MAY be repeated. | `["a", "31108:<pubkey>:<d>", "<relay hint>", "rover"]` |
 | MUST | Lifecycle status, see *Status*. | `["status", "<proposed \| building \| partial \| review \| shipped \| abandoned>"]` |
+| OPTIONAL | Descriptive completion estimate for this module's own documented work, a whole number 0–100. At most one tag. | `["progress", "50"]` |
 | SHOULD | A maintainer pubkey: who is answerable for this module. One tag per maintainer. | `["p", "<pubkey>", "<relay hint>", "maintainer"]` |
 | SHOULD | Where the work actually lives. | `["repo", "30617:<pubkey>:<d>", "<relay hint>"]` |
 | OPTIONAL | Event ID of the **genesis** (first) revision of *this* coordinate. | `["e", "<genesis event ID>", "<relay hint>", "genesis", "<author>"]` |
@@ -205,12 +206,19 @@ A module is a *component of a project*. The following are how it stops being one
 * **No merits, votepower, sats, addresses, products or AMR sales.** Those are what a rover is
   for. A module that acquires them has graduated (*Graduation to a Rover*), and should say so by
   igniting one.
-* **No coverage percentage.** "This module covers 40% of the problem" is an unweighable claim,
-  and a number in a tag is a number somebody will rank on. Scope goes in `para`/`page` as prose;
-  *who weighs it* is a coordination question, not a field on the module.
 * **No changelog.** A module is a state, not a stream. Progress notes are `kind 1` replies
   tagging the module coordinate; the module event holds the current state in full, the way a
   `31108` does for a Rocket.
+
+## Completion estimate
+
+A module MAY carry one `progress` tag with a canonical integer string from `0` through `100`.
+It estimates completion of the module's own documented work, not the proportion of its linked
+problem covered. It confers no authority, governance weight or economic entitlement and MUST
+NOT be used as a ranking signal. Scope and remaining work belong in prose.
+
+Partial updates preserve this tag when progress is omitted; an explicit value replaces the
+existing value rather than appending another. Missing progress is unknown, not zero.
 
 ## Discovery
 
