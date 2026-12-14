@@ -6,6 +6,9 @@ The key words "RAW", "DRAFT", "STABLE", "DEPRECATED", and "RETIRED" in this docu
 	* MSB Ruleset used by Nostrocket: `MSBR3340` 
 	* MSB Ruleset for SEC composition: `MSBR334001` — a Rover is an SEC that is part of a larger SEC, see `MSBR334001.md`
 
+### Rocket Income [RAW]
+* `30078` [Rocket Income Snapshot](RocketIncome.md) (NIP-78): a replaceable report referenced by the Rocket head.
+
 ### Problem Tracker [RAW]
 * `31971` Problem Tracker Event (NIP-1971, see `Problems.md`) [STATUS: DRAFT]
 	* a Rocket's problem statement is its `ignition` event's `problem` tag, see `MSBR334000.md`
