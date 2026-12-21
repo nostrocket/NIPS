@@ -1,5 +1,10 @@
 # Merits
 
+> **Votepower is retired.** `MSBR334000` no longer derives voting weight from merits —
+> `votepower = merits × leadtime` is retired — so the vote machinery below is history for an SEC
+> that declares `334000`. A merit request is approved by the state publisher recording it in the
+> `merit` tags; no tally is counted, and `leadtime` survives only as a transfer lock.
+
 ## Requesting Merits for Work Done
 People who have solved a problem are eligible to request merits for the value of the work they have done.
 

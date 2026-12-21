@@ -102,7 +102,10 @@ Therefore:
 * `previous` names the immediately preceding revision. If only one prior
   revision exists, both tags carry the same event ID (9 of 18 live examples).
 * The current revision is the newest event for the coordinate that no other
-  event names as `previous`, published by the creator or a maintainer.
+  event names as `previous`, published by the creator or a maintainer — or,
+  where the tree's Rocket declares editors, the newest revision signed by an
+  editor (`MSBR334000`). A newer revision by a key that is not an editor is not
+  this tree's current state.
 
 ### Event references rot; coordinates do not
 
@@ -184,11 +187,20 @@ status. A client resolves the maintainer list in this order:
 1. `["p", "<pubkey>", "<relay hint>", "maintainer"]` tags on the event — the
    dominant live spelling (13 live examples);
 2. the legacy `["maintainer", "<pubkey>"]` tag (1 live example);
-3. otherwise the parent problem's list, then the tagged Rocket, then the
-   Rocket's repo.
+3. otherwise the parent problem's list, then the tagged Rocket's editor list,
+   then the Rocket's repo.
 
 The origin coordinate's creator is always permitted to replace their own
 problem. Clients SHOULD copy the parent's maintainer list into a new child.
+
+**A Rocket's editor list overrides all of the above.** When the Rocket of a
+problem's tree declares editors (`["p", "<pubkey>", "<relay hint>",
+"editor"]` on its `kind 31108` head, `MSBR334000`), only those keys may revise
+a problem in that tree: the per-problem maintainer tags and the creator's
+inherent right do not apply. The genesis event of a coordinate remains valid
+whatever key signed it, so creation stays permissionless. Clients MUST NOT
+apply this override when the Rocket declares no editor list, and MUST NOT
+extend a Rocket's list into a Rover's tree.
 
 ## Lifecycle
 
@@ -274,6 +286,11 @@ Client requirements:
   29 of 34 references were measured dangling.
 * **Maintainers are `["p", …, "maintainer"]`** (13 live) with the dedicated
   `maintainer` tag demoted to a legacy alias (1 live).
+* **A Rocket's editor list overrides per-item maintainers.** `MSBR334000` now
+  lets a Rocket declare `["p", …, "editor"]` on its head; where it does, only
+  those keys may revise problems in that tree, the creator's inherent right and
+  the per-problem `maintainer` tags are suspended, and a non-editor revision is
+  not the tree's current state. A Rocket with no editor list is unaffected.
 * **`rfm` and `draft` are defined**, and all eight statuses now appear in the
   lifecycle table. `rfm` previously appeared in the enum with no meaning and no
   transitions.
