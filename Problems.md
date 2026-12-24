@@ -14,6 +14,8 @@ This document describes **what deployed clients actually publish**. It is a
 description of the wire format in production, not an ideal design. Every row
 carries the number of live events observed using that tag; where the previous
 version of this document and deployed clients disagreed, deployed clients won.
+The exception is *Claims and solutions*: kinds `1418` and `1419` are new, and
+deployed clients still publish the legacy form described there.
 
 > **Evidence.** Counts are from a corpus of 46 `kind 31971` events retrieved in
 > September 2026 with `{"kinds": [31971], "limit": 500}` against
@@ -52,10 +54,14 @@ version of this document and deployed clients disagreed, deployed clients won.
 | OPTIONAL | 1 | Current Bitcoin block when this event was published. | `["bitcoin", "<height>:<hash>"]` |
 | OPTIONAL | 1 | A Rocket this problem applies to. | `["a", "31108:<pubkey>:<rocket name>"]` |
 | DEPRECATED | 34 | Event ID of the parent problem. Kept only for clients that predate coordinate-aware parent links. | `["e", "<parent event ID>", "<relay hint>", "<parent author>"]` |
-| — | 0 | Claim data. Not implemented by any deployed client. | `["claim", "<pubkey>:<bitcoin height>"]` |
+| MUST when `status` is `claimed` | 1† | The claim a maintainer has acknowledged, see *Claims and solutions*. Exactly one. | `["claim", "<claim event ID>", "<claimant pubkey>"]` |
+| MUST when `status` is `patched` | 1† | A solution waiting for review. MAY be repeated. When the problem is `closed` as solved, the accepted solution's tag SHOULD be kept. | `["patch", "<solution event ID>", "<solution author pubkey>"]` |
 | — | 0 | Repository, required skill, references to other problems. Not implemented by any deployed client. | `["repo", "30617:<pubkey>:<d>"]` `["skill", "golang"]` `["a", "31971:<pubkey>:<d>", "mention"]` |
 
 \* MUST for a non-root problem, MUST NOT for a root.
+
+† Counted in December 2026 among 119 `kind 31971` events from 6 relays, not in
+the September corpus.
 
 ### Title resolution
 
@@ -195,11 +201,11 @@ problem. Clients SHOULD copy the parent's maintainer list into a new child.
 | Status | Meaning | Valid next states |
 |---|---|---|
 | `draft` | Published but not yet ready for participants. | `open`, `closed` |
-| `rfm` | *Request For Maintainers*: the problem is in scope but nobody has committed to it. A maintainer adopts it by moving it to `open`, or rejects it with `closed`. | `open`, `closed` |
+| `rfm` | *Request For Maintainers*: the problem is in scope but nobody has committed to it. A maintainer adopts it by moving it to `open`, accepts a claim by moving it to `claimed`, or rejects it with `closed`. | `open`, `claimed`, `closed` |
 | `open` | Actionable and unclaimed. Problems solvable in roughly 6 hours of work or less can be claimed directly. | `children`, `claimed`, `patched`, `closed` |
 | `children` | Too big to solve directly; has open children. | `open` (only once all children are closed) |
 | `big` | Too big to solve directly and needs children to be defined. | `children` |
-| `claimed` | Claimed by a participant who is expected to produce a solution within 144 blocks. | `open`, `patched`, `closed` |
+| `claimed` | Claimed by a participant who is expected to produce a solution within 24 hours. | `open`, `patched`, `closed` |
 | `patched` | A solution exists and is waiting for review or merge. | `open`, `claimed`, `closed` |
 | `closed` | Done, or rejected. | `open` (re-opening) |
 
@@ -207,28 +213,135 @@ New problems begin as `open` unless the parent's `child_status` says otherwise.
 
 * 39 of the 41 NIP-1971 events carry `status`; the observed distribution is
   `open 22, rfm 6, patched 6, big 2, children 2, closed 1`.
-* `draft` and `claimed` have never been published by a deployed client. They
-  are retained here because the `claim` flow below requires them.
+* No event in that corpus used `draft` or `claimed`. Claims are nevertheless
+  made in practice, without a maintainer recording them, see below.
 * Clients MUST treat a missing or unrecognised `status` as `open`.
 * Clients MUST display `rfm` as *Request For Maintainers*; `rfm` was previously
   listed in the enum without ever being defined.
 
+## Claims and solutions
+
+| Kind | Meaning | `.content` |
+|---|---|---|
+| `1418` | **Claim**: "I am working on this problem." | What the claimant plans to do. MAY be empty. |
+| `1419` | **Solution**: "Here is my work, please review it." | How the work solves the problem. |
+
+Both are regular events that anyone may publish. They are requests and signals
+from a participant; only the creator or a maintainer changes the problem itself,
+by publishing a new `31971` revision. A solution does not require a prior claim.
+
+Discussion is a separate thing: it uses `kind 1111` comments
+([NIP-22](https://github.com/nostr-protocol/nips/blob/master/22.md)), either on
+the problem or on a claim or solution event.
+
+### Tags
+
+| RFC 2119 | Kinds | Description | Spec or Example |
+|---|---|---|---|
+| MUST | both | The problem's **origin** coordinate, even when the current revision was published by a maintainer. Exactly one `a` tag. | `["a", "31971:<creator pubkey>:<d>", "<relay hint>"]` |
+| MUST | both | The revision that was current when this event was published. Exactly one `e` tag. | `["e", "<revision event ID>", "<relay hint>", "<revision author>"]` |
+| MUST | both | The problem's creator. | `["p", "<creator pubkey>", "<relay hint>"]` |
+| SHOULD | both | The revision's author, when that is not the creator. | `["p", "<revision author>", "<relay hint>"]` |
+| MUST, if the work has a URI | `1419` | Where the work is: a pull request, commit, release, document, etc. One tag per link. Links in `.content` do not replace it. | `["r", "<URI>"]` |
+
+```jsonc
+{
+  "kind": 1419,
+  "content": "Adds the missing claim handling, with tests.",
+  "tags": [
+    ["a", "31971:<creator pubkey>:<d>", "<relay hint>"],
+    ["e", "<revision event ID>", "<relay hint>", "<revision author>"],
+    ["p", "<creator pubkey>", "<relay hint>"],
+    ["r", "https://github.com/<owner>/<repo>/pull/1"]
+  ]
+}
+```
+
+A claim has the same shape with `kind` `1418` and no `r` tag.
+
+Clients MUST match these events to a problem by the `a` coordinate. The `e` tag
+records what the author was looking at; its target may be gone from relays, and
+that alone MUST NOT invalidate the claim or solution.
+
 ### Claiming
 
-`["claim", "<pubkey>:<bitcoin height>"]` is specified but **not implemented**
-(0 live events). The intended flow is:
+1. A participant publishes a `1418` event.
+   * If the problem is `open` or `patched`, the claim takes effect immediately
+     and the claimant MAY start work without waiting for a maintainer.
+   * If the problem is `rfm`, the claim is only a request. It takes effect when
+     a maintainer publishes a `claimed` revision that names it.
+   * Participants SHOULD NOT claim a problem in any other status, except a
+     `claimed` problem whose recorded claim has ended.
+2. The creator or a maintainer SHOULD acknowledge the claim by publishing a
+   revision with `status` `claimed` and the `claim` tag. Maintainers who want to
+   work on a problem publish a `1418` event like anyone else.
 
-1. a participant publishes a `kind 1` reply to the problem including
-   `["claim"]`, and MUST reference the problem **by coordinate**, not by event
-   ID, so the reply does not rot when the problem is revised:
-   `["a", "31971:<pubkey>:<d>", "<relay hint>"]`;
-2. a maintainer republishes the problem with `status` `claimed` and the `claim`
-   tag recording the claimant and the Bitcoin height;
-3. if no solution arrives within 144 blocks, a maintainer returns the problem
-   to `open`.
+A claim lasts 24 hours: it expires at its `created_at` + 86400 seconds.
+Acknowledging it does not extend it. To continue, the claimant publishes a new
+claim.
 
-Maintainers may claim a problem by updating their own event's `claim` tag
-without publishing a reply, though they SHOULD still reply.
+A claim ends early when:
+
+* the claimant **gives it up** by publishing a
+  [NIP-09](https://github.com/nostr-protocol/nips/blob/master/09.md) deletion
+  request for it: `["e", "<claim event ID>"]`, `["k", "1418"]`. A claim that is
+  merely missing from a relay has not been given up;
+* a newer revision of the problem has the status `draft`, `big`, `children`,
+  `patched` or `closed`;
+* a newer revision names a different claim in its `claim` tag; or
+* a maintainer releases it, by replacing a `claimed` revision that names it with
+  an `open` one.
+
+Any other revision, such as a corrected description, leaves claims in effect.
+
+When several claims are in effect, the one named in the current revision's
+`claim` tag wins. Otherwise the earliest `created_at` wins, and equal timestamps
+are decided by the lowest event ID. Clients MUST ignore a claim dated in the
+future, or dated before the revision it references when that revision is
+available.
+
+Clients MUST treat a `claimed` problem whose recorded claim has ended as
+available. The creator or a maintainer SHOULD then publish an `open` revision
+without the `claim` tag.
+
+### Proposing a solution
+
+1. A participant publishes a `1419` event. This does not change the problem's
+   status, but clients SHOULD show that a solution is waiting for review.
+2. The creator or a maintainer SHOULD publish a revision with `status` `patched`
+   and a `patch` tag naming the solution.
+3. To accept it, they publish a `closed` revision that keeps the `patch` tag of
+   the accepted solution. To reject it, they publish an `open` revision without
+   that tag.
+
+An author withdraws a solution with a NIP-09 deletion request, and replaces it
+by publishing a new `1419` event.
+
+### Discovery
+
+* Claims and solutions for one problem:
+  `{"kinds": [1418, 1419], "#a": ["<origin coordinate>"]}`.
+* Every claim that can still be in effect:
+  `{"kinds": [1418], "since": <now - 86400>}`.
+* Deletion requests for claims and solutions: `{"kinds": [5], "#e": ["<event ID>", …]}`.
+
+### Legacy form
+
+Before these kinds existed, clients published claims and solutions as
+`kind 1111` comments on the problem with a bare `["claim"]` or `["patched"]`
+tag. In December 2026, 6 relays held 46 such claims and 48 such solutions.
+
+During the transition clients:
+
+* MUST publish only `1418` and `1419`;
+* SHOULD also read the legacy form, by requesting
+  `{"kinds": [1111], "#A": ["<origin coordinate>"]}` and checking the tags. A
+  comment tagged `["claim"]` is read as a claim and one tagged `["patched"]` as
+  a solution, under the rules above. Its links are only in `.content`, and a
+  deletion request for it carries `["k", "1111"]`;
+* SHOULD NOT show or count those events as ordinary comments.
+
+`claim` and `patch` tags MAY name legacy events.
 
 ## Kind reuse — clients MUST validate
 
@@ -277,8 +390,15 @@ Client requirements:
 * **`rfm` and `draft` are defined**, and all eight statuses now appear in the
   lifecycle table. `rfm` previously appeared in the enum with no meaning and no
   transitions.
-* **The `claim` contradiction is fixed** — the reply is a `kind 1` that tags the
-  problem's coordinate, and the feature is marked as unimplemented.
+* **Claims and solutions have their own kinds**, `1418` and `1419`. They were
+  `kind 1111` comments with a bare `claim` or `patched` tag in deployed clients;
+  this document described claims as `kind 1` replies and did not describe
+  solutions at all. The `1111` form is now legacy.
+* **The `claim` tag names the claim event**, `["claim", "<event ID>",
+  "<claimant>"]`, instead of `<pubkey>:<height>`, and the `patch` tag is
+  specified. Both match what is deployed.
+* **Claims last 24 hours** instead of 144 blocks, matching rocketshell's
+  `NIP1971.md`, and can be given up with a NIP-09 deletion request.
 * **Missing events are normal.** Event-ID references rot as problems are
   revised; this is now an explicit client requirement rather than an oversight.
 * **The kind number is consistent.** `README.md` and `Merits.md` said `1971`;
